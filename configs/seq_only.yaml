@@ -1,0 +1,23 @@
+_base_: base.yaml
+
+# Ô 1 — CHỈ TRÌNH TỰ.
+# MLP theo từng residue trên embedding ESM-C. Không toạ độ, không đồ thị, không
+# RSA. Đây là `f_seq`, vừa là một ô của bảng phân rã vừa là mô hình bị đóng băng
+# ở giai đoạn 2. Checkpoint của ô này là đầu vào bắt buộc của `residual.yaml`.
+
+run_name: seq_only
+
+model:
+  arch: seq_only
+  f_seq:
+    type: mlp                  # mlp: không thấy residue lân cận. conv1d: cửa sổ theo trình tự.
+    hidden: 512
+    layers: 2
+    dropout: 0.2
+    kernel_size: 5
+
+channels:
+  # Không kênh nào. `arch: seq_only` không dựng `g`, nên danh sách này chỉ để
+  # nói rõ ý: ô này không nhận một bit cấu trúc nào.
+  enabled: []
+  options: {}

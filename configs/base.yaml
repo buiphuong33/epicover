@@ -1,0 +1,61 @@
+# Cấu hình nền, ba ô của bảng phân rã kế thừa tệp này qua `_base_: base.yaml`.
+# Mọi khoá ở đây trùng tên với `epicover/config.py:DEFAULTS`; thiếu khoá nào thì
+# lấy mặc định trong đó. Ghi đè từ dòng lệnh: `--set train.max_epochs=2`.
+
+seed: 0
+run_name: base
+out_dir: runs
+device: auto
+
+data:
+  robep_dir: data/robep        # antigen_metadata.csv, epitopes.csv, clusters.csv, data_splits.json
+  pdb_dir: data/pdb            # {pdb_id}.pdb / .cif / .pdb.gz / .cif.gz
+  emb_dir: data/embeddings     # {antigen}.npy do scripts/precompute_embeddings.py sinh
+  cache_dir: cache
+  embedding: esmc-6b
+  embedding_dim: 2560          # ESM-C 6B. ESM2-650M thì đặt 1280.
+  rsa_threshold: 0.20
+  surface_only: true
+  max_residues: 2000
+  exclude_antibody_chains: true   # KHÔNG đổi: SASA phức hợp tính kèm kháng thể là rò nhãn
+  msa_dir: null
+  num_workers: 0
+
+graph:
+  mode: knn
+  k: 16
+  radius: 10.0
+  num_rbf: 32
+  rbf_dmax: 32.0               # phủ hết dải thật, không chặn ở 10 A
+  rbf_dmin: 0.0
+  use_local_frame: true
+  seq_sep_dim: 8
+
+labels:
+  mode: binary                 # `components` tính được nhưng CHƯA có mất mát đi kèm
+  component_distance: 8.0
+  min_component_size: 5
+
+loss:
+  type: focal
+  pos_weight: 8.0
+  gamma: 2.0
+
+train:
+  max_epochs: 40
+  lr: 3.0e-4
+  weight_decay: 1.0e-2
+  grad_clip: 1.0
+  batch_antigens: 4
+  warmup_frac: 0.05
+  patience: 10
+  val_frac: 0.15
+  amp: false
+  log_every: 20
+
+eval:
+  split_mode: cluster_kfold    # cluster_kfold | official (official bỏ 38/756 kháng nguyên)
+  n_splits: 5
+  bootstrap: 1000
+  bootstrap_unit: antigen      # KHÔNG đổi sang residue: residue trong một kháng nguyên không độc lập
+  ci: 0.95

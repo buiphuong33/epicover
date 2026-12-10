@@ -1,0 +1,34 @@
+_base_: base.yaml
+
+# Ô 2 — CHỈ HÌNH HỌC. Con số còn thiếu trong cả hai bài nền.
+# BỎ HẲN embedding trình tự khỏi đặc trưng đỉnh. Đỉnh chỉ có: one-hot loại
+# residue (21), RSA chuỗi đơn (2), hình học bề mặt (10). Cạnh vẫn là các vô
+# hướng bất biến (RBF khoảng cách, hiệu resseq thật, hình chiếu vào hệ N-CA-C).
+#
+# Cách đọc kết quả ô này:
+#   AP ~ tỉ lệ dương (0,094)  -> cấu trúc không mang tín hiệu dùng được.
+#   AP rõ hơn tỉ lệ dương nhưng `residual` ~ `seq_only` -> cấu trúc có tín hiệu
+#       thật nhưng TRÙNG LẶP với những gì mô hình ngôn ngữ đã biết.
+#
+# `loop.needs_embedding` thấy arch=geom_only và use_sequence_embedding=false nên
+# không đọc tệp .npy nào: ô này chạy được KHI CHƯA CÓ embedding.
+
+run_name: geom_only
+
+model:
+  arch: geom_only
+  g:
+    hidden: 128
+    layers: 3
+    dropout: 0.1
+    edge_hidden: 64
+    zero_init_output: false      # ô này không phải phần dư; khởi tạo 0 sẽ chỉ làm chậm
+    use_sequence_embedding: false # BẮT BUỘC false, nếu không ô này mất ý nghĩa
+    orthogonality_weight: 0.0
+
+channels:
+  enabled:
+    - residue_onehot     # 21
+    - rsa                # 2
+    - surface_geometry   # 10
+  options: {}

@@ -1,0 +1,16 @@
+# Không dùng torch_geometric: tán xạ bằng `Tensor.index_add_`.
+# Phiên bản là mức tối thiểu đã chạy, không phải mức ghim.
+torch>=2.1
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+scikit-learn>=1.3
+biopython>=1.81
+pyyaml>=6.0
+
+# Chỉ cần khi chạy tests
+pytest>=7.4
+
+# KHÔNG nằm trong tệp này, cài riêng trên máy GPU vì tuỳ trọng số dùng:
+#   esm        -> ESM-C (EvolutionaryScale), cho scripts/precompute_embeddings.py --backend esmc
+#   fair-esm   -> ESM2, cho --backend esm2

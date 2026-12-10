@@ -1,0 +1,53 @@
+_base_: base.yaml
+
+# Ô 3 — PHẦN DƯ: logit = f_seq(đóng băng).detach() + g(kênh hình học)
+#
+# Giai đoạn 2. `f_seq` nạp từ checkpoint của ô `seq_only`, `requires_grad_(False)`,
+# luôn ở eval mode, đầu ra đi qua `.detach()`. Gradient không có đường nào chảy
+# vào nó (`tests/test_stage2_frozen.py` khẳng định điều này).
+#
+# `g` khởi tạo đầu ra bằng 0, nên ở epoch 0 logit đúng bằng `f_seq`: mọi cải
+# thiện đo được sau đó là do kênh hình học, không do huấn luyện lại phần trình tự.
+#
+# `use_sequence_embedding: false` là điều làm công thức có giá trị chứng minh.
+# Bật nó lên thì `g` học lại được thông tin trình tự và phép đo mất ý nghĩa; nếu
+# bật, phải đặt `orthogonality_weight > 0`.
+#
+# Chạy ô này một mình thì phải trỏ `model.f_seq_checkpoint`. Chạy qua
+# `scripts/run_decomposition.py` thì không cần: runner dùng lại ĐÚNG mô hình của
+# ô `seq_only` trong cùng fold, nên ngân sách huấn luyện của `g` bằng hai ô kia.
+
+run_name: residual
+
+model:
+  arch: residual
+  f_seq_checkpoint: null       # bắt buộc khi chạy scripts/train.py một ô; runner tự lo
+  f_seq:
+    type: mlp                  # phải khớp với cấu hình đã huấn luyện ô seq_only
+    hidden: 512
+    layers: 2
+    dropout: 0.2
+    kernel_size: 5
+  g:
+    hidden: 128
+    layers: 3
+    dropout: 0.1
+    edge_hidden: 64
+    zero_init_output: true     # logit khởi điểm = f_seq
+    use_sequence_embedding: false
+    orthogonality_weight: 0.0
+
+channels:
+  # Chỗ nhét các kênh mới vào. Ba kênh dưới đây là mốc so sánh với `geom_only`:
+  # cùng tập kênh, khác ở chỗ có f_seq cộng vào hay không.
+  enabled:
+    - residue_onehot     # 21
+    - rsa                # 2
+    - surface_geometry   # 10
+  # Các kênh khác đã đăng ký, thêm vào `enabled` khi có dữ liệu:
+  #   backbone_dihedral (6), hydrophobic_patch (3), electrostatics_coarse (3, thô),
+  #   multichain_context (4), glycan_sequon (4)        -- chỉ cần kháng nguyên
+  #   conservation_msa (3)       -- cần a3m trong data.msa_dir
+  #   ensemble_flexibility (3)   -- cần npz trong data.ensemble_dir
+  #   surface_electrostatics_pb (1) -- khung, luôn trả 0
+  options: {}

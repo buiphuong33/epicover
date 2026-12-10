@@ -1,0 +1,42 @@
+# Dữ liệu — KHÔNG commit. `data/robep/` là của YitaoXU/RoBep, không phân phối lại.
+# Dấu / ở ĐẦU là bắt buộc: `data/` không có nó sẽ khớp mọi thư mục tên data ở mọi
+# độ sâu, kể cả `epicover/data/` — tức là loại luôn phần lõi của thư viện.
+/data/
+/cache/
+/runs/
+*.npy
+*.npz
+*.pt
+*.ckpt
+*.pdb
+*.cif
+*.pdb.gz
+*.cif.gz
+*.ent
+*.a3m
+*.fasta
+*.hhr
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+.venv/
+venv/
+env/
+
+# Công cụ
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Hệ thống
+.DS_Store
+*.swp
+*~
