@@ -2642,3 +2642,50 @@ Cả hai hướng đều **có tác dụng thật nhưng nhỏ và có giá**. K
 - muốn **định vị trên từng kháng nguyên** tốt nhất: H1 với `rank_weight=1,0`
 
 Không có cấu hình nào thắng toàn bộ. Kết luận "đã giải quyết được điểm yếu đỉnh xếp hạng" **không đứng được** — chỉ giảm được tỉ lệ trượt hoàn toàn từ hơn một nửa xuống khoảng 40% số kháng nguyên.
+
+## §21. Hướng 3 — mục tiêu mức vùng làm hàm mất mát phụ
+
+Khác với §6b (ở đó `RegionHead` chỉ dùng **hậu kỳ**: trích vùng từ điểm per-residue đã có), lần này nó được **bật trong lúc huấn luyện** trên ô `gnnIF`: `region_contrastive` (InfoNCE trong từng kháng nguyên trên nhãn thành phần) và `center_bce` (nhãn tâm dấu chân), cộng vào BCE. Hai ô MLP không đổi nên dùng lại checkpoint mốc của `runs/h2_select`.
+
+blind45, ba nhánh, tổ hợp 10 fold, ngưỡng theo §18.3:
+
+| cấu hình | AP | AUROC | AUROC trong | F1 | MCC | prec@k tv | prec@20 tv | trượt sạch |
+|---|---|---|---|---|---|---|---|---|
+| mốc (không có mục tiêu vùng) | **0,2363** | **0,7219** | **0,6834** | 0,2468 | **0,1857** | 0,0000 | 0,0500 | 25/48 |
+| H3a: tương phản 0,5 | 0,2265 | 0,7195 | 0,6766 | 0,2419 | 0,1807 | 0,0909 | 0,1500 | 18/48 |
+| **H3b: tương phản 0,5 + tâm 0,5** | 0,2244 | 0,7200 | 0,6791 | 0,2522 | 0,1854 | **0,1181** | **0,1500** | **18/48** |
+| H3c: tương phản 1,0 | 0,2293 | 0,7173 | 0,6723 | 0,1973 | 0,1666 | 0,0839 | 0,1250 | 19/48 |
+| H1+H3: rank 0,5 + tương phản 0,5 | 0,2255 | 0,7175 | 0,6758 | 0,2121 | 0,1620 | 0,0909 | 0,1000 | 20/48 |
+
+### 21.1. Đây là cấu hình tốt nhất cho đỉnh xếp hạng
+
+**H3b vượt trần 0,09** mà hướng 1 và 2 đã bão hoà: prec@k trung vị **0,1181**, cao nhất trong mọi cấu hình đã đo. Quan trọng hơn, nó **gần như không mất MCC**: 0,1854 so với 0,1857 của mốc — trong khi H1 ở rw=0,5 mất xuống 0,1812 và H2 mất xuống 0,1698. AUROC cũng gần mốc nhất (0,7200 so với 0,7219).
+
+Giá duy nhất đáng kể là **AP: 0,2244 so với 0,2363**, giảm 0,0119.
+
+So ba hướng ở đúng chỉ số chúng cùng nhắm:
+
+| | prec@k tv | trượt sạch | MCC | AP |
+|---|---|---|---|---|
+| H1 (rw 0,5) | 0,0909 | 19/48 | 0,1812 | 0,2310 |
+| H2 | 0,0839 | 20/48 | 0,1698 | 0,2221 |
+| **H3b** | **0,1181** | **18/48** | **0,1854** | 0,2244 |
+
+### 21.2. Vì sao kết quả này đáng tin hơn tôi tưởng
+
+Phép kiểm tiền đề ở §6b cho thấy hình dạng epitope gần như không phân biệt được với mảng bề mặt liên thông ngẫu nhiên cùng kích thước (AUC tốt nhất 0,636 cho đường kính địa tuyến, SASA 0,538, độ phẳng 0,446). Tôi đã nói trước rằng nếu hướng 3 thắng thì **không thể là nhờ hình học**. Nó thắng, nên phần thắng phải đến từ chỗ khác: `z` học được cụm residue nào hay bị kháng thể chạm cùng nhau, chứ không phải khoanh ra hình dạng nào trông giống epitope.
+
+Hai điểm củng cố cách đọc đó:
+- **Thêm `center_bce` giúp thật.** H3b hơn H3a ở prec@k (0,1181 so với 0,0909), F1 (0,2522 so với 0,2419) và MCC (0,1854 so với 0,1807). Nhãn tâm là thứ duy nhất trong cả thiết kế nói "một epitope có một tâm", tức là thông tin về **số lượng và vị trí dấu chân**, không phải về hình dạng.
+- **Tăng tương phản lên 1,0 làm xấu đi** (H3c: F1 sụt xuống 0,1973). Nên hiệu ứng không đơn điệu theo trọng số — nó không phải là một dạng chính quy hoá chung mà nhiều hơn thì tốt hơn.
+
+### 21.3. Những điều KHÔNG đứng được
+
+- **H1+H3 không cộng dồn, lại còn kém hơn cả hai.** F1 0,2121 và MCC 0,1620 đều thấp hơn H1 đơn lẻ và H3b đơn lẻ. Ba can thiệp này cạnh tranh nhau, không bổ trợ.
+- **AUROC trong vẫn không cải thiện ở bất kỳ cấu hình nào** (cao nhất 0,6791 so với 0,6834 của mốc). Giống §20.1: chỉ số này có trọng số theo số cặp nên kháng nguyên dài chi phối.
+- **Vẫn chưa dùng được trên thực tế.** prec@k trung vị 0,1181 nghĩa là kháng nguyên trung vị đúng khoảng **1 trên 8** dư lượng ở đỉnh, và **18/48 kháng nguyên vẫn trượt sạch**. Tiến từ 25/48 xuống 18/48 là thật nhưng không đổi được bản chất: mô hình chưa định vị được epitope trên hơn một phần ba số kháng nguyên.
+- **Không có cấu hình nào thắng toàn bộ.** AP và AUROC cao nhất vẫn ở mốc.
+
+### 21.4. Chi phí
+
+Bật mục tiêu vùng làm epoch chậm từ 1,5s lên 21–30s: `region_contrastive` và `center_bce` đều là vòng lặp Python trên từng thành phần của từng kháng nguyên. Nếu giữ hướng này thì phải vector hoá hai hàm đó trước khi mở rộng quy mô.
