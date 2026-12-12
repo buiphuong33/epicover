@@ -4,6 +4,7 @@
 /data/
 /cache/
 /runs/
+/logs/
 *.npy
 *.npz
 *.pt

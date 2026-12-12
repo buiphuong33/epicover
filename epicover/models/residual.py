@@ -20,6 +20,7 @@ import torch.nn as nn
 from ..channels import channel_dim
 from ..data.graph import edge_feature_dim
 from .geom_gnn import GeomGNN
+from .region_head import RegionHead
 from .seq_model import SeqPredictor
 
 MODES = ("seq_only", "geom_only", "residual")
@@ -63,6 +64,21 @@ class ResidualEpitopeModel(nn.Module):
                 edge_hidden=int(g_cfg.get("edge_hidden", 64)),
                 zero_init_output=bool(g_cfg.get("zero_init_output", True)) and mode == "residual",
                 seq_dim=emb_dim if self.use_seq_embedding_in_g else 0,
+            )
+
+        # Đầu ra vùng, tuỳ chọn. Cắm lên `h` của GeomGNN (đã bất biến phép quay),
+        # nên nó chỉ bật được khi có nhánh g.
+        self.region: Optional[RegionHead] = None
+        region_cfg = dict(g_cfg.get("region") or {})
+        if region_cfg.get("enabled", False):
+            if self.g is None:
+                raise ValueError("đầu ra vùng cần nhánh g; arch phải là geom_only hoặc residual")
+            self.region = RegionHead(
+                in_dim=int(g_cfg.get("hidden", 128)),
+                z_dim=int(region_cfg.get("z_dim", 32)),
+                hidden=int(region_cfg.get("hidden", 128)),
+                dropout=float(region_cfg.get("dropout", 0.1)),
+                learn_temperature=bool(region_cfg.get("learn_temperature", True)),
             )
 
         if mode == "residual":
@@ -115,6 +131,8 @@ class ResidualEpitopeModel(nn.Module):
             out["g_logits"] = g_out["logits"]
             out["g_features"] = g_out["features"]
             logits = logits + g_out["logits"]
+            if self.region is not None:
+                out.update(self.region(g_out["features"]))
 
         out["logits"] = logits
         return out

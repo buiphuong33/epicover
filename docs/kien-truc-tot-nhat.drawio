@@ -1,0 +1,120 @@
+<mxGraphModel adaptiveColors="auto" dx="1200" dy="900" grid="0" page="1" pageWidth="1200" pageHeight="1000">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+
+    <mxCell id="t1" value="&lt;b&gt;epicover — kiến trúc phương pháp tốt nhất&lt;/b&gt;&lt;br&gt;AP 0,3330 ± 0,0238 · AUROC 0,7479 ± 0,0336 · F1 0,3716 ± 0,0137 · MCC 0,2602 ± 0,0262&lt;br&gt;&lt;i&gt;5 fold chia theo cụm · tỉ lệ dương 0,1348 ± 0,0115 · AP = 2,47× ngẫu nhiên&lt;/i&gt;" style="text;html=1;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+      <mxGeometry x="60" y="10" width="660" height="60" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="a0" value="&lt;b&gt;Trình tự công bố&lt;/b&gt;&lt;br&gt;chuỗi kháng nguyên" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+      <mxGeometry x="60" y="90" width="240" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="b0" value="&lt;b&gt;Cấu trúc PDB/CIF&lt;/b&gt;&lt;br&gt;chuỗi đích + các chuỗi kháng nguyên khác" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+      <mxGeometry x="400" y="90" width="280" height="50" as="geometry"/>
+    </mxCell>
+    <mxCell id="ab" value="⚠ &lt;b&gt;Kháng thể KHÔNG bao giờ là đầu vào&lt;/b&gt;&lt;br&gt;chỉ dùng để sinh nhãn, và bị loại khỏi mọi phép tính SASA (nếu không thì rò nhãn)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;" vertex="1" parent="1">
+      <mxGeometry x="730" y="85" width="230" height="75" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="a1" value="&lt;b&gt;ESM-C 6B&lt;/b&gt; (tiền huấn luyện, đóng băng)&lt;br&gt;embedding [n, &lt;b&gt;2560&lt;/b&gt;]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+      <mxGeometry x="60" y="180" width="240" height="55" as="geometry"/>
+    </mxCell>
+    <mxCell id="b1" value="&lt;b&gt;Tính SASA hai lần&lt;/b&gt;&lt;br&gt;rsa_chain (chuỗi đơn) · rsa_context (phức hợp)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+      <mxGeometry x="400" y="180" width="280" height="55" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="pre" value="&lt;b&gt;Tiền xử lý dùng chung&lt;/b&gt;&lt;br&gt;Lọc residue bề mặt RSA ≥ 0,20 → n ≈ 126 residue/kháng nguyên&amp;nbsp; ·&amp;nbsp; Căn trình tự BLOSUM62 → ánh xạ embedding&lt;br&gt;Đồ thị kNN &lt;b&gt;k = 16&lt;/b&gt; trên toạ độ CA của residue bề mặt" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+      <mxGeometry x="60" y="275" width="620" height="70" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="hdr1" value="&lt;b&gt;HAI NHÁNH — huấn luyện riêng, loss BCE pos_weight = 8&lt;/b&gt;" style="text;html=1;align=left;fontSize=11;fontColor=#2D7600;" vertex="1" parent="1">
+      <mxGeometry x="60" y="355" width="400" height="20" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="a2" value="&lt;b&gt;f_seq&lt;/b&gt; — MLP từng residue ĐỘC LẬP&lt;br&gt;&lt;br&gt;LayerNorm(2560) → Linear(2560→512)&lt;br&gt;2 × [LN → Linear → GELU → Dropout] + residual&lt;br&gt;Linear(512→1)&lt;br&gt;&lt;br&gt;&lt;i&gt;1.844.225 tham số · không thấy cấu trúc&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="60" y="380" width="240" height="140" as="geometry"/>
+    </mxCell>
+    <mxCell id="b2" value="&lt;b&gt;g&lt;/b&gt; — GNN BẤT BIẾN phép quay&lt;br&gt;&lt;br&gt;đỉnh &lt;b&gt;39&lt;/b&gt;: one-hot 21 + RSA 2 + hình học bề mặt 10 + φ/ψ/ω &lt;b&gt;6&lt;/b&gt;&lt;br&gt;cạnh &lt;b&gt;49&lt;/b&gt;: RBF khoảng cách 32 + khoảng trình tự 8 + hệ quy chiếu N-CA-C 9&lt;br&gt;LayerNorm → Linear(39→128) → 3 × InvariantMessageLayer → head&lt;br&gt;&lt;br&gt;&lt;i&gt;362.898 tham số · KHÔNG nhận embedding&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="400" y="380" width="280" height="140" as="geometry"/>
+    </mxCell>
+    <mxCell id="inv" value="&lt;b&gt;Bất biến ĐÚNG THEO CẤU TẠO&lt;/b&gt;&lt;br&gt;Không nhận toạ độ thô, không cập nhật toạ độ. Mọi hình học vào qua &lt;b&gt;vô hướng bất biến&lt;/b&gt; ở cạnh. Không cần augmentation." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;" vertex="1" parent="1">
+      <mxGeometry x="730" y="390" width="230" height="90" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="a3" value="logit_seq  [n]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="110" y="555" width="140" height="35" as="geometry"/>
+    </mxCell>
+    <mxCell id="b3" value="logit_geom  [n]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="470" y="555" width="140" height="35" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="hdr2" value="&lt;b&gt;HẬU XỬ LÝ — KHÔNG huấn luyện tham số nào&lt;/b&gt; (chỉ 2 trọng số vô hướng chọn trên tập val)" style="text;html=1;align=left;fontSize=11;fontColor=#D79B00;" vertex="1" parent="1">
+      <mxGeometry x="60" y="610" width="560" height="20" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="sm" value="&lt;b&gt;1. Làm trơn 1 bước địa tuyến&lt;/b&gt;&lt;br&gt;p_trơn = Â · p_seq&amp;nbsp; (Â = kề chuẩn hoá, đồ thị bề mặt 8 Å)&lt;br&gt;logit_ss = (1−b)·logit(p_seq) + b·logit(p_trơn)&lt;br&gt;&lt;i&gt;b = 0,45–0,75 chọn trên val&lt;/i&gt;&lt;br&gt;&lt;b&gt;+0,0223 AP&lt;/b&gt; — bù cho f_seq vốn không có ngữ cảnh không gian" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="60" y="635" width="280" height="105" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="fu" value="&lt;b&gt;2. Gộp logit có trọng số&lt;/b&gt;&lt;br&gt;logit_cuối = (1−w)·logit_ss + w·logit_geom&lt;br&gt;&lt;i&gt;w = 0,45–0,75 chọn trên val&lt;/i&gt;&lt;br&gt;&lt;b&gt;+0,0352 AP&lt;/b&gt; (gồm cả đóng góp của kênh φ/ψ/ω)&lt;br&gt;&lt;i&gt;đã đối chứng: gộp mô hình đã phá hình học chỉ +0,0055, p = 0,52&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="400" y="635" width="280" height="105" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="th" value="&lt;b&gt;3. Ngưỡng nhị phân&lt;/b&gt; — chọn trên tập &lt;b&gt;val&lt;/b&gt; theo MCC, áp lên test (không tối ưu trên tập đo)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="190" y="775" width="360" height="45" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="out" value="&lt;b&gt;ĐẦU RA&lt;/b&gt;&lt;br&gt;Xác suất là epitope cho &lt;b&gt;từng residue bề mặt&lt;/b&gt; (~126/kháng nguyên)&lt;br&gt;+ nhãn nhị phân ở ngưỡng đã chọn&lt;br&gt;&lt;i&gt;Suy luận CHỈ cần kháng nguyên&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+      <mxGeometry x="190" y="855" width="360" height="80" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="chain" value="&lt;b&gt;Chuỗi đóng góp (AP)&lt;/b&gt;&lt;br&gt;&lt;br&gt;seq_bce (ESM-C)&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; 0,2755&lt;br&gt;+ làm trơn&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; 0,2978&amp;nbsp; &lt;b&gt;+0,0223&lt;/b&gt;&lt;br&gt;+ gộp hình học 33c&amp;nbsp; 0,3185&amp;nbsp; &lt;b&gt;+0,0207&lt;/b&gt;&lt;br&gt;+ kênh φ/ψ/ω&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp; 0,3330&amp;nbsp; &lt;b&gt;+0,0145&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;tổng +0,0575 ± 0,0213&lt;/b&gt;&lt;br&gt;5/5 fold dương · theo cặp thắng 61,6%&lt;br&gt;&lt;b&gt;p = 3,5e-14&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;align=left;" vertex="1" parent="1">
+      <mxGeometry x="730" y="635" width="230" height="185" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="lg" value="&lt;b&gt;Chú giải&lt;/b&gt;&amp;nbsp;&amp;nbsp; ▣ xanh dương: đầu vào&amp;nbsp;&amp;nbsp; ▣ tím: tiền xử lý&amp;nbsp;&amp;nbsp; ▣ xanh lá: &lt;b&gt;có huấn luyện&lt;/b&gt;&amp;nbsp;&amp;nbsp; ▣ cam: &lt;b&gt;không huấn luyện&lt;/b&gt;&amp;nbsp;&amp;nbsp; ▣ xám: đầu ra / số liệu" style="text;html=1;align=left;fontSize=10;" vertex="1" parent="1">
+      <mxGeometry x="60" y="950" width="900" height="20" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="a0" target="a1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="b0" target="b1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="a1" target="pre">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="b1" target="pre">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e5" value="embedding" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;" edge="1" parent="1" source="pre" target="a2">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e6" value="đồ thị + kênh" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;" edge="1" parent="1" source="pre" target="b2">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="a2" target="a3">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="b2" target="b3">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="a3" target="sm">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="sm" target="fu">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="b3" target="fu">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="fu" target="th">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;" edge="1" parent="1" source="th" target="out">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>
