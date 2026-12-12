@@ -137,3 +137,48 @@ def per_antigen_metrics(
         mask = groups_arr == name
         out[str(name)] = compute_metrics(np.asarray(y)[mask], np.asarray(p)[mask], threshold)
     return out
+
+def per_antigen_precision_at_k(
+    y: np.ndarray,
+    p: np.ndarray,
+    groups: np.ndarray,
+    k: int = 0,
+) -> Dict[str, float]:
+    """precision@k TRONG từng kháng nguyên, tổng hợp với trọng số BẰNG NHAU mỗi kháng nguyên.
+
+    Vì sao cần, thay vì AP gộp: 97,84% các cặp (dương, âm) của AUROC gộp là cặp giữa
+    HAI kháng nguyên khác nhau (report.md §17.1), nên chỉ số gộp chủ yếu đo việc đoán
+    đúng *kháng nguyên nào nhiều epitope*, không đo việc chỉ ra epitope ở ĐÂU. Đo được
+    hệ quả ở §19.2: precision@k trung vị từng kháng nguyên = 0,0000 và 25/48 kháng
+    nguyên trượt sạch, trong khi AP gộp trông vẫn ổn.
+
+    Args:
+        y: [n] nhãn 0/1.
+        p: [n] điểm.
+        groups: [n] tên kháng nguyên.
+        k: số residue lấy ở đầu mỗi kháng nguyên. k = 0 nghĩa là dùng ĐÚNG số residue
+            dương thật của chính kháng nguyên đó (khi đó precision = recall).
+
+    Returns:
+        dict với `median`, `mean`, `n_antigens`, `n_missed` (số kháng nguyên có
+        precision = 0). Kháng nguyên chỉ có một lớp bị bỏ qua, như mọi nơi khác.
+    """
+    vals = []
+    for name in np.unique(groups):
+        m = groups == name
+        yy, pp = y[m], p[m]
+        n_pos = int(yy.sum())
+        if n_pos == 0 or n_pos == len(yy):
+            continue
+        take = n_pos if k <= 0 else min(int(k), len(yy))
+        order = np.argsort(-pp)
+        vals.append(float(yy[order][:take].mean()))
+    if not vals:
+        return {"median": float("nan"), "mean": float("nan"), "n_antigens": 0, "n_missed": 0}
+    arr = np.asarray(vals, dtype=float)
+    return {
+        "median": float(np.median(arr)),
+        "mean": float(arr.mean()),
+        "n_antigens": int(len(arr)),
+        "n_missed": int((arr == 0.0).sum()),
+    }

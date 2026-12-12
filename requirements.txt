@@ -14,3 +14,6 @@ pytest>=7.4
 # KHÔNG nằm trong tệp này, cài riêng trên máy GPU vì tuỳ trọng số dùng:
 #   esm        -> ESM-C (EvolutionaryScale), cho scripts/precompute_embeddings.py --backend esmc
 #   fair-esm   -> ESM2, cho --backend esm2
+
+# Cấu trúc bậc hai cho kênh secondary_structure (không cần mkdssp/sudo).
+pydssp

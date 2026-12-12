@@ -220,30 +220,55 @@ def paired_deltas(pooled: Dict[str, Dict[str, np.ndarray]]) -> Dict[str, Any]:
     deltas_arr = np.asarray(deltas)
     if deltas_arr.size < 3:
         return {"n": int(deltas_arr.size)}
-    from scipy.stats import wilcoxon
 
-    stat, pvalue = wilcoxon(deltas_arr)
-    return {
+    # Wilcoxon BỎ ca hoà, nên p của nó nói về tập con KHÔNG hoà. Báo tỉ lệ thắng
+    # trên cùng tập con đó, nếu không thì `wins/n_antigens` và `p` lẫn mẫu số:
+    # ví dụ 319/718 = 44,4% (dưới một nửa) đi kèm p = 0,0025 trông như tự mâu thuẫn,
+    # mà thật ra tỉ lệ đúng là 319/580 = 55,0%.
+    eps = 1e-12
+    tie = np.abs(deltas_arr) <= eps
+    nontied = deltas_arr[~tie]
+    out: Dict[str, Any] = {
         "metric": "ap",
         "n_antigens": int(deltas_arr.size),
+        "ties": int(tie.sum()),
+        "n_nontied": int(nontied.size),
         "mean_delta": float(deltas_arr.mean()),
         "median_delta": float(np.median(deltas_arr)),
-        "wins": int((deltas_arr > 0).sum()),
-        "losses": int((deltas_arr < 0).sum()),
-        "wilcoxon_stat": float(stat),
-        "wilcoxon_p": float(pvalue),
+        "wins": int((deltas_arr > eps).sum()),
+        "losses": int((deltas_arr < -eps).sum()),
     }
+    if nontied.size == 0:
+        out.update(
+            win_rate_nontied=float("nan"), mean_delta_nontied=float("nan"),
+            median_delta_nontied=float("nan"),
+            wilcoxon_stat=float("nan"), wilcoxon_p=float("nan"),
+        )
+        return out
+    from scipy.stats import wilcoxon
+
+    stat, pvalue = wilcoxon(nontied)
+    out.update(
+        win_rate_nontied=float((nontied > 0).mean()),
+        mean_delta_nontied=float(nontied.mean()),
+        median_delta_nontied=float(np.median(nontied)),
+        wilcoxon_stat=float(stat),
+        wilcoxon_p=float(pvalue),
+    )
+    return out
 
 
 def format_table(summary: Dict[str, Any]) -> str:
     """Bảng markdown: trung bình ± độ lệch qua các fold, cộng khoảng tin cậy gộp."""
+    # AUPRC bỏ khỏi bảng: nó lệch AP khoảng 0,0003 nên hai cột nói cùng một điều.
+    # Vẫn tính và lưu trong summary.json, chỉ không in.
     lines = [
-        "| ô | AP | AUPRC | MCC | F1 | AUROC |",
-        "|---|---|---|---|---|---|",
+        "| ô | AP | MCC | F1 | AUROC |",
+        "|---|---|---|---|---|",
     ]
     for cell, data in summary["cells"].items():
         row = [cell]
-        for name in ("ap", "auprc", "mcc", "f1", "auroc"):
+        for name in ("ap", "mcc", "f1", "auroc"):
             agg = data["across_folds"][name]
             row.append(f"{agg['mean']:.4f} ± {agg['std']:.4f}")
         lines.append("| " + " | ".join(row) + " |")
@@ -262,10 +287,20 @@ def format_table(summary: Dict[str, Any]) -> str:
         )
     delta = summary.get("paired_deltas") or {}
     if "mean_delta" in delta:
+        nz = int(delta.get("n_nontied", 0))
+        wr = delta.get("win_rate_nontied", float("nan"))
         lines += [
             "",
-            f"residual - seq_only theo từng kháng nguyên (AP): trung bình {delta['mean_delta']:+.4f}, "
-            f"trung vị {delta['median_delta']:+.4f}, thắng {delta['wins']}/{delta['n_antigens']}, "
-            f"Wilcoxon p = {delta['wilcoxon_p']:.2e}",
+            "residual - seq_only theo từng kháng nguyên (AP):",
+            f"  {delta['n_antigens']} kháng nguyên hợp lệ, {delta['ties']} ca hoà, "
+            f"{nz} ca không hoà",
+            f"  thắng {delta['wins']}, thua {delta['losses']}",
+            f"  Wilcoxon BỎ ca hoà, nên p dưới đây nói về {nz} ca không hoà:",
+            f"    tỉ lệ thắng trên phần không hoà {100 * wr:.1f}%, "
+            f"trung bình {delta.get('mean_delta_nontied', float('nan')):+.5f}, "
+            f"trung vị {delta.get('median_delta_nontied', float('nan')):+.5f}, "
+            f"p = {delta['wilcoxon_p']:.2e}",
+            f"  (trên toàn bộ {delta['n_antigens']}: trung bình {delta['mean_delta']:+.5f}, "
+            f"trung vị {delta['median_delta']:+.5f})",
         ]
     return "\n".join(lines)

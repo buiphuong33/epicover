@@ -10,7 +10,7 @@ from .base import (  # noqa: F401
     get_channel,
     register,
 )
-from . import builtin, external  # noqa: F401,E402  (nạp để đăng ký)
+from . import builtin, dssp, external  # noqa: F401,E402  (nạp để đăng ký)
 
 __all__ = [
     "REGISTRY", "Channel", "ChannelContext", "build_channels", "channel_dim",

@@ -1,0 +1,72 @@
+_base_: base.yaml
+
+# GIAI ĐOẠN 3 — đầu ra VÙNG học được: trường ái lực + điểm tâm.
+#
+# Thiết kế này KHÔNG cho điểm một danh sách vùng đã định trước (đó là cơ chế RoBep,
+# và `runs/region_stage2` cho thấy nó trơ: f1@25 0,028 so với 0,109 của mọc theo
+# địa tuyến + NMS). Mô hình học một TRƯỜNG liên tục rồi mới trích vùng từ trường đó.
+#
+# BỐI CẢNH ĐÃ ĐO, đọc trước khi kỳ vọng:
+#   - hình dạng epitope gần như KHÔNG phân biệt được với mảng bề mặt ngẫu nhiên cùng
+#     kích thước: AUC tốt nhất 0,636 (đường kính địa tuyến), SASA 0,538, độ phẳng
+#     0,446 (runs/region_stage1/true_region_geometry.json);
+#   - ràng buộc dấu chân Fv LÀM XẤU đi: f1@25 0,1094 -> 0,0883;
+#   - yếu tố mạnh nhất là LỌC HẠT GIỐNG theo điểm: f1@25 0,1094 -> 0,3180.
+# Nên nếu giai đoạn 3 thắng, phải là nhờ `z` học được thứ KHÔNG phải hình dạng.
+#
+# 63,8% kháng nguyên chỉ có 1 epitope và 7,7% không có epitope nào sau
+# min_component_size=5, nên phần "phân biệt nhiều epitope rời nhau" chỉ áp dụng cho
+# 28,6% dữ liệu. Và min_component_size ném đi 22% residue dương — nhãn vùng và nhãn
+# per-residue KHÔNG cùng một bài toán.
+
+run_name: region
+
+labels:
+  mode: components          # BẮT BUỘC: cần component_id cho mất mát tương phản
+  component_distance: 8.0   # cùng giá trị với geodesic.DEFAULT_CUTOFF
+  min_component_size: 5
+
+model:
+  arch: geom_only           # trường vùng đọc từ `h` của g; không cần f_seq
+  g:
+    hidden: 128
+    layers: 3
+    dropout: 0.1
+    edge_hidden: 64
+    zero_init_output: false
+    use_sequence_embedding: false
+    orthogonality_weight: 0.0
+    region:
+      enabled: true
+      z_dim: 32             # embedding ái lực vùng, L2-normalised
+      hidden: 128
+      dropout: 0.1
+      learn_temperature: true
+
+loss:
+  # BCE thay focal: §5 Lần 10 cho thấy focal `(1-p)^2` bỏ đói gradient của g
+  # (+0,0027 so với +0,0262 khi dùng BCE). Đừng đổi lại focal ở đây.
+  type: bce
+  pos_weight: 8.0
+  # Trọng số CỐ ĐỊNH, không GradNorm: RoBep dùng GradNorm và nó là biến khó kiểm
+  # soát — kết quả đổi thì không biết do kiến trúc hay do cân loss.
+  contrastive_weight: 1.0
+  center_weight: 0.5
+
+channels:
+  enabled:
+    - residue_onehot     # 21
+    - rsa                # 2
+    - surface_geometry   # 10 — p = 0,25 trong GNN, giữ để khớp các run trước
+  options: {}
+
+# Trích vùng ở bước suy luận. Ngưỡng lấy từ phân bố epitope thật, không từ mốc
+# dấu chân Fv của tài liệu (xem regions/footprint.py).
+region_inference:
+  center_quantile: 0.80     # chỉ residue có c_i trong top 20% làm tâm ứng viên
+  min_center_sep: 15.0      # Å, NMS theo ĐỊA TUYẾN giữa hai tâm
+  z_threshold: 0.5          # ngưỡng khoảng cách cosine trong không gian z
+  max_regions: 5
+  min_size: 5
+  max_diameter: 55.0        # p95 epitope thật
+  max_plane_rms: 2.9        # p95 epitope thật

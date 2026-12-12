@@ -14,7 +14,7 @@ from torch.utils.data import DataLoader
 
 from ..data.dataset import EpitopeDataset, collate
 from ..data.robep_io import RobepIndex
-from ..eval.metrics import best_threshold, compute_metrics
+from ..eval.metrics import best_threshold, compute_metrics, per_antigen_precision_at_k
 from ..models import build_model
 from .losses import compute_loss
 
@@ -129,6 +129,13 @@ def train_model(
     ortho_weight = float(cfg["model"]["g"].get("orthogonality_weight", 0.0)) if model.g else 0.0
 
     history: List[Dict[str, float]] = []
+    # Tiêu chí chọn checkpoint. "ap" là mặc định và là hành vi cũ.
+    # "prec_at_k_median" chọn theo precision@k TRUNG VỊ từng kháng nguyên — xem
+    # `per_antigen_precision_at_k` về lý do: AP gộp chủ yếu thưởng phần
+    # liên-kháng-nguyên, nên nó chọn ra model giỏi đúng phần không ai cần.
+    select = str(cfg["train"].get("select_metric", "ap"))
+    if select not in ("ap", "prec_at_k_median"):
+        raise ValueError(f'train.select_metric phải là "ap" hoặc "prec_at_k_median", nhận {select!r}')
     best_ap = -np.inf
     best_state: Optional[Dict[str, torch.Tensor]] = None
     best_epoch = -1
@@ -152,23 +159,28 @@ def train_model(
             losses.append(float(parts["total"].detach()))
             step += 1
 
-        y_val, p_val, _ = predict(model, val_loader, device)
+        y_val, p_val, g_val = predict(model, val_loader, device)
         val_metrics = compute_metrics(y_val, p_val, 0.5)
+        pk = per_antigen_precision_at_k(y_val, p_val, g_val)
+        score = val_metrics["ap"] if select == "ap" else pk["median"]
         record = {
             "epoch": epoch,
             "loss": float(np.mean(losses)) if losses else float("nan"),
             "val_ap": val_metrics["ap"],
             "val_auprc": val_metrics["auprc"],
+            "val_prec_at_k_median": pk["median"],
+            "val_prec_at_k_mean": pk["mean"],
             "seconds": time.time() - started,
         }
         history.append(record)
         logger.info(
-            "%s epoch %d/%d loss %.4f val_ap %.4f (%.1fs)",
-            tag, epoch + 1, max_epochs, record["loss"], record["val_ap"], record["seconds"],
+            "%s epoch %d/%d loss %.4f val_ap %.4f prec@k %.4f (%.1fs)",
+            tag, epoch + 1, max_epochs, record["loss"], record["val_ap"],
+            record["val_prec_at_k_median"], record["seconds"],
         )
 
-        if not math.isnan(val_metrics["ap"]) and val_metrics["ap"] > best_ap:
-            best_ap = val_metrics["ap"]
+        if not math.isnan(score) and score > best_ap:
+            best_ap = score
             best_state = copy.deepcopy({k: v.detach().cpu() for k, v in model.state_dict().items()})
             best_epoch = epoch
         elif patience > 0 and epoch - best_epoch >= patience:
@@ -184,7 +196,9 @@ def train_model(
         "model": model,
         "history": history,
         "best_epoch": best_epoch,
-        "val_ap": float(best_ap),
+        "val_ap": float(compute_metrics(y_val, p_val, 0.5)["ap"]),
+        "val_select_score": float(best_ap),
+        "select_metric": select,
         "threshold": float(threshold),
         "state_dict": best_state,
     }
